@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ML Playground</title>
+<style>
+:root{--bg:#f6f6f3;--panel:#fff;--fg:#1d1d1f;--muted:#6b6b70;--line:#e3e3df;--a:#2f6fdb;--b:#e8742c;--accent:#2f6fdb}
+@media (prefers-color-scheme:dark){:root{--bg:#131316;--panel:#1c1c20;--fg:#ececf0;--muted:#9a9aa3;--line:#2d2d33;--a:#5b8ff0;--b:#f08a45;--accent:#5b8ff0}}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg)}
+header,nav,main{max-width:1040px;margin:0 auto;padding:0 16px}
+header{padding-top:32px}
+h1{margin:0 0 4px;font-size:28px;letter-spacing:-.01em}
+header p{margin:0;color:var(--muted)}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-top:20px}
+button,select{font:inherit;font-size:14px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+nav button{background:var(--panel);border-radius:999px;padding:8px 16px}
+nav button.active{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+main{padding-top:16px;padding-bottom:48px}
+section{display:none}
+section.active{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:16px;align-items:start}
+@media (max-width:780px){section.active{grid-template-columns:1fr}}
+canvas.board{width:100%;aspect-ratio:8/5;display:block;background:var(--panel);border:1px solid var(--line);border-radius:12px;cursor:crosshair;touch-action:none}
+.hint{color:var(--muted);font-size:13px;margin:8px 2px 0}
+.side{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+h2{margin:0 0 6px;font-size:18px}
+.side p{font-size:14px;color:var(--muted);margin:0 0 10px}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+[data-act=train]{background:var(--accent);border-color:var(--accent);color:#fff}
+label{display:block;margin:10px 0;font-size:13px;color:var(--muted)}
+label input{width:100%;accent-color:var(--accent)}
+output{float:right;color:var(--fg);font-variant-numeric:tabular-nums}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0}
+.seg .on[data-c="0"]{background:var(--a);color:#fff}
+.seg .on[data-c="1"]{background:var(--b);color:#fff}
+dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:13px;margin:12px 0}
+dt{color:var(--muted)}
+dd{margin:0;text-align:right;font:13px ui-monospace,SFMono-Regular,Menlo,monospace}
+.spark{width:100%;aspect-ratio:13/3;display:block;border-top:1px solid var(--line)}
+pre{max-height:220px;overflow:auto;font-size:12px;background:var(--bg);padding:8px;border-radius:8px;margin:0}
+</style>
+</head>
+<body>
+<header>
+  <h1>ML Playground</h1>
+  <p>Watch machine learning algorithms learn. Click the canvas to add data, then train.</p>
+</header>
+<nav>
+  <button data-t="lin" class="active">Linear Regression</button>
+  <button data-t="logi">Logistic Regression</button>
+  <button data-t="knn">k-Nearest Neighbors</button>
+  <button data-t="km">k-Means</button>
+  <button data-t="tree">Decision Tree</button>
+</nav>
+<main>
+  <section id="lin" class="active">
+    <div><canvas class="board" id="lin-c"></canvas><p class="hint">Click to add points. Dashed lines are residuals (errors).</p></div>
+    <aside class="side">
+      <h2>Linear Regression</h2>
+      <p>Fits a line ŷ = w·x + b. Each gradient-descent step nudges w and b downhill on the mean squared error. Crank the learning rate up to watch it diverge.</p>
+      <div class="row"><button data-act="train" data-label="▶ Train">▶ Train</button><button data-act="step">Step</button><button data-act="resetw">Reset line</button></div>
+      <label>Learning rate <output></output><input type="range" id="lin-lr" min="0.01" max="1.2" step="0.01" value="0.3"></label>
+      <div class="row"><button data-act="random">Random data</button><button data-act="clear">Clear</button></div>
+      <dl id="lin-s"></dl>
+      <canvas class="spark" id="lin-loss"></canvas>
+    </aside>
+  </section>
+
+  <section id="logi">
+    <div><canvas class="board" id="logi-c"></canvas><p class="hint">Click: add selected class · Right-click / Shift-click: other class. Shading = predicted probability.</p></div>
+    <aside class="side">
+      <h2>Logistic Regression</h2>
+      <p>Squashes a linear score through a sigmoid to get P(class B). Training minimises log-loss. The boundary is always a straight line, so try XOR or Circles to see it fail.</p>
+      <div class="row"><span class="seg"><button data-c="0" class="on">Class A</button><button data-c="1">Class B</button></span></div>
+      <div class="row"><button data-act="train" data-label="▶ Train">▶ Train</button><button data-act="step">Step</button><button data-act="resetw">Reset</button></div>
+      <label>Learning rate <output></output><input type="range" id="logi-lr" min="0.05" max="5" step="0.05" value="1"></label>
+      <div class="row"><select id="logi-ds"><option value="blobs">Blobs</option><option value="xor">XOR</option><option value="circles">Circles</option></select><button data-act="random">Generate</button><button data-act="clear">Clear</button></div>
+      <dl id="logi-s"></dl>
+      <canvas class="spark" id="logi-loss"></canvas>
+    </aside>
+  </section>
+
+  <section id="knn">
+    <div><canvas class="board" id="knn-c"></canvas><p class="hint">Hover to query a point and see its k neighbours vote. Click / right-click to add points.</p></div>
+    <aside class="side">
+      <h2>k-Nearest Neighbors</h2>
+      <p>No training at all: a new point takes the majority class of its k closest neighbours. Small k gives a jagged, overfit boundary; large k smooths it out.</p>
+      <div class="row"><span class="seg"><button data-c="0" class="on">Class A</button><button data-c="1">Class B</button></span></div>
+      <label>k <output></output><input type="range" id="knn-k" min="1" max="25" step="1" value="5"></label>
+      <div class="row"><select id="knn-ds"><option value="blobs">Blobs</option><option value="xor">XOR</option><option value="circles" selected>Circles</option></select><button data-act="random">Generate</button><button data-act="clear">Clear</button></div>
+      <dl id="knn-s"></dl>
+    </aside>
+  </section>
+
+  <section id="km">
+    <div><canvas class="board" id="km-c"></canvas><p class="hint">Click to add points. Diamonds are centroids; their trails show how they moved.</p></div>
+    <aside class="side">
+      <h2>k-Means Clustering</h2>
+      <p>Unsupervised: repeat two steps until nothing changes. <b>Assign</b> each point to its nearest centroid, then <b>update</b> each centroid to the mean of its points. Re-seed a few times: bad starts get stuck.</p>
+      <div class="row"><button data-act="train" data-label="▶ Run">▶ Run</button><button data-act="step">Step</button><button data-act="init">Re-seed</button></div>
+      <label>k (clusters) <output></output><input type="range" id="km-k" min="1" max="6" step="1" value="3"></label>
+      <div class="row"><button data-act="random">Random blobs</button><button data-act="clear">Clear</button></div>
+      <dl id="km-s"></dl>
+    </aside>
+  </section>
+
+  <section id="tree">
+    <div><canvas class="board" id="tree-c"></canvas><p class="hint">Click / right-click to add points. The tree rebuilds instantly.</p></div>
+    <aside class="side">
+      <h2>Decision Tree</h2>
+      <p>Greedily picks the axis-aligned split that most reduces Gini impurity, then recurses into each side. Deeper trees carve finer boxes and start memorising noise.</p>
+      <div class="row"><span class="seg"><button data-c="0" class="on">Class A</button><button data-c="1">Class B</button></span></div>
+      <label>Max depth <output></output><input type="range" id="tree-d" min="1" max="8" step="1" value="3"></label>
+      <div class="row"><select id="tree-ds"><option value="blobs">Blobs</option><option value="xor" selected>XOR</option><option value="circles">Circles</option></select><button data-act="random">Generate</button><button data-act="clear">Clear</button></div>
+      <dl id="tree-s"></dl>
+      <pre id="tree-txt"></pre>
+    </aside>
+  </section>
+</main>
+
+<script>
+const W = 800, H = 500, S = Math.min(2, window.devicePixelRatio || 1);
+const PAL = ['#2f6fdb', '#e8742c', '#2a9d6f', '#c2408f', '#8a63d2', '#b8941f'];
+const $ = id => document.getElementById(id);
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const CC = () => [css('--a'), css('--b')];
+const X = x => x * W, Y = y => (1 - y) * H;
+const clamp = v => Math.min(.98, Math.max(.02, v));
+const sigmoid = z => 1 / (1 + Math.exp(-z));
+const randn = () => { let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random()); };
+const cls = (id, flip) => { const c = +document.querySelector(`#${id} .seg .on`).dataset.c; return flip ? 1 - c : c; };
+
+function makeData(kind, n = 90) {
+  return Array.from({ length: n }, (_, i) => {
+    let x, y, c;
+    if (kind === 'blobs') { c = i % 2; x = (c ? .66 : .34) + randn() * .1; y = (c ? .64 : .36) + randn() * .1; }
+    else if (kind === 'xor') { x = Math.random(); y = Math.random(); c = +((x > .5) !== (y > .5)); }
+    else { const r = Math.random() * .45, t = Math.random() * 2 * Math.PI; c = +(r > .24); x = .5 + r * Math.cos(t) * .625; y = .5 + r * Math.sin(t); }
+    return { x: clamp(x), y: clamp(y), c };
+  });
+}
+
+// --- drawing helpers (coords are normalised: x,y in [0,1], y up) ---
+function board(id, onDown, onMove) {
+  const c = $(id), ctx = c.getContext('2d');
+  c.width = W * S; c.height = H * S; ctx.scale(S, S);
+  const pos = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height]; };
+  c.addEventListener('contextmenu', e => e.preventDefault());
+  c.addEventListener('pointerdown', e => onDown(...pos(e), e.button === 2 || e.shiftKey));
+  if (onMove) { c.addEventListener('pointermove', e => onMove(pos(e))); c.addEventListener('pointerleave', () => onMove(null)); }
+  return ctx;
+}
+function clear(ctx) {
+  ctx.fillStyle = css('--panel'); ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = css('--line'); ctx.lineWidth = 1; ctx.beginPath();
+  for (let i = 1; i < 10; i++) { ctx.moveTo(i * W / 10, 0); ctx.lineTo(i * W / 10, H); ctx.moveTo(0, i * H / 10); ctx.lineTo(W, i * H / 10); }
+  ctx.stroke();
+}
+function dot(ctx, x, y, color, r = 6) {
+  ctx.beginPath(); ctx.arc(X(x), Y(y), r, 0, 7); ctx.fillStyle = color; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = css('--panel'); ctx.stroke();
+}
+function line(ctx, x1, y1, x2, y2, color, w = 2, dash = []) {
+  ctx.beginPath(); ctx.setLineDash(dash); ctx.moveTo(X(x1), Y(y1)); ctx.lineTo(X(x2), Y(y2));
+  ctx.strokeStyle = color; ctx.lineWidth = w; ctx.stroke(); ctx.setLineDash([]);
+}
+// fill the plane in step-px cells; fn(x,y) -> [color, alpha]
+function shade(ctx, fn, step = 10) {
+  for (let px = 0; px < W; px += step) for (let py = 0; py < H; py += step) {
+    const [col, a] = fn((px + step / 2) / W, 1 - (py + step / 2) / H);
+    ctx.globalAlpha = a; ctx.fillStyle = col; ctx.fillRect(px, py, step, step);
+  }
+  ctx.globalAlpha = 1;
+}
+function spark(id, arr) {
+  const c = $(id), ctx = c.getContext('2d');
+  if (c.width !== 260 * S) { c.width = 260 * S; c.height = 60 * S; ctx.scale(S, S); }
+  ctx.clearRect(0, 0, 260, 60);
+  ctx.fillStyle = css('--muted'); ctx.font = '11px system-ui'; ctx.fillText('loss over time', 2, 14);
+  const a = arr.filter(isFinite); if (a.length < 2) return;
+  const lo = Math.min(...a), hi = Math.max(...a);
+  ctx.beginPath();
+  a.forEach((v, i) => { const x = i / (a.length - 1) * 260, y = 56 - (v - lo) / ((hi - lo) || 1) * 36; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+  ctx.strokeStyle = css('--accent'); ctx.lineWidth = 2; ctx.stroke();
+}
+const stats = (id, o) => $(id).innerHTML = Object.entries(o).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+const push = (arr, v) => { arr.push(v); if (arr.length > 300) arr.shift(); };
+
+const M = {};
+
+// --- Linear regression ---
+M.lin = (() => {
+  const s = { pts: [], w: 0, b: .5, hist: [], run: false, steps: 0 };
+  const ctx = board('lin-c', (x, y) => { s.pts.push({ x, y }); draw(); });
+  const mse = () => s.pts.reduce((a, p) => a + (s.w * p.x + s.b - p.y) ** 2, 0) / (s.pts.length || 1);
+  function step() {
+    const n = s.pts.length, lr = +$('lin-lr').value; if (!n) return;
+    let dw = 0, db = 0;
+    for (const p of s.pts) { const e = s.w * p.x + s.b - p.y; dw += e * p.x; db += e; }
+    s.w -= lr * 2 * dw / n; s.b -= lr * 2 * db / n; s.steps++;
+    push(s.hist, mse());
+    if (!(Math.abs(s.w) < 1e6)) s.run = false; // diverged
+  }
+  function draw() {
+    clear(ctx);
+    const f = x => s.w * x + s.b, diverged = !(Math.abs(s.w) < 1e6);
+    if (!diverged) for (const p of s.pts) line(ctx, p.x, p.y, p.x, f(p.x), css('--muted'), 1, [4, 4]);
+    s.pts.forEach(p => dot(ctx, p.x, p.y, css('--a')));
+    if (!diverged) line(ctx, 0, f(0), 1, f(1), css('--b'), 3);
+    stats('lin-s', diverged ? { status: 'diverged! lower LR, reset' } : { w: s.w.toFixed(3), b: s.b.toFixed(3), MSE: mse().toFixed(5), steps: s.steps });
+    spark('lin-loss', s.hist);
+  }
+  const resetw = () => { s.w = 0; s.b = .5; s.hist = []; s.steps = 0; };
+  return { s, draw, tick() { for (let i = 0; i < 3; i++) step(); draw(); }, act: {
+    train() { s.run = !s.run; }, step, resetw,
+    random() { s.pts = Array.from({ length: 30 }, () => { const x = .05 + Math.random() * .9; return { x, y: clamp(.2 + .55 * x + randn() * .07) }; }); resetw(); },
+    clear() { s.pts = []; s.run = false; resetw(); },
+  } };
+})();
+
+// --- Logistic regression ---
+M.logi = (() => {
+  const s = { pts: [], w1: 0, w2: 0, b: 0, hist: [], run: false, steps: 0 };
+  const ctx = board('logi-c', (x, y, flip) => { s.pts.push({ x, y, c: cls('logi', flip) }); draw(); });
+  const F = v => v * 2 - 1; // centre features to [-1,1]
+  const prob = (x, y) => sigmoid(s.w1 * F(x) + s.w2 * F(y) + s.b);
+  const loss = () => -s.pts.reduce((a, p) => { const q = Math.min(1 - 1e-9, Math.max(1e-9, prob(p.x, p.y))); return a + (p.c ? Math.log(q) : Math.log(1 - q)); }, 0) / (s.pts.length || 1);
+  const acc = () => s.pts.filter(p => (prob(p.x, p.y) > .5) === !!p.c).length / (s.pts.length || 1);
+  function step() {
+    const n = s.pts.length, lr = +$('logi-lr').value; if (!n) return;
+    let g1 = 0, g2 = 0, gb = 0;
+    for (const p of s.pts) { const e = prob(p.x, p.y) - p.c; g1 += e * F(p.x); g2 += e * F(p.y); gb += e; }
+    s.w1 -= lr * g1 / n; s.w2 -= lr * g2 / n; s.b -= lr * gb / n; s.steps++;
+    push(s.hist, loss());
+  }
+  function draw() {
+    clear(ctx);
+    const [A, B] = CC();
+    shade(ctx, (x, y) => { const p = prob(x, y); return [p > .5 ? B : A, Math.abs(p - .5) * .5]; });
+    // boundary: w1*F(x) + w2*F(y) + b = 0
+    if (Math.abs(s.w2) > 1e-9) { const y = f => (-(s.w1 * f + s.b) / s.w2 + 1) / 2; line(ctx, 0, y(-1), 1, y(1), css('--fg'), 2); }
+    else if (Math.abs(s.w1) > 1e-9) { const x = (-s.b / s.w1 + 1) / 2; line(ctx, x, 0, x, 1, css('--fg'), 2); }
+    s.pts.forEach(p => dot(ctx, p.x, p.y, p.c ? B : A));
+    stats('logi-s', { w: `${s.w1.toFixed(2)}, ${s.w2.toFixed(2)}`, b: s.b.toFixed(2), 'log-loss': loss().toFixed(4), accuracy: (acc() * 100).toFixed(1) + '%', steps: s.steps });
+    spark('logi-loss', s.hist);
+  }
+  const resetw = () => { s.w1 = s.w2 = s.b = 0; s.hist = []; s.steps = 0; };
+  return { s, draw, tick() { for (let i = 0; i < 3; i++) step(); draw(); }, act: {
+    train() { s.run = !s.run; }, step, resetw,
+    random() { s.pts = makeData($('logi-ds').value); resetw(); },
+    clear() { s.pts = []; s.run = false; resetw(); },
+  } };
+})();
+
+// --- k-Nearest Neighbors ---
+M.knn = (() => {
+  const s = { pts: [], q: null, dirty: true };
+  const ctx = board('knn-c', (x, y, flip) => { s.pts.push({ x, y, c: cls('knn', flip) }); s.dirty = true; draw(); }, q => { s.q = q; draw(); });
+  const bg = document.createElement('canvas'); bg.width = W; bg.height = H; const bctx = bg.getContext('2d');
+  function knn(x, y) {
+    const k = Math.min(+$('knn-k').value, s.pts.length);
+    const nn = s.pts.map(p => ({ p, d: Math.hypot((p.x - x) * W, (p.y - y) * H) })).sort((a, b) => a.d - b.d).slice(0, k);
+    return { nn, ones: nn.filter(n => n.p.c).length, k };
+  }
+  function draw() {
+    const [A, B] = CC();
+    if (s.dirty) { // ponytail: O(cells·n log n) recompute, cached until data or k changes
+      bctx.clearRect(0, 0, W, H);
+      if (s.pts.length) shade(bctx, (x, y) => { const { ones, k } = knn(x, y), f = ones / k; return [f > .5 ? B : A, Math.abs(f - .5) * .6]; });
+      s.dirty = false;
+    }
+    clear(ctx); ctx.drawImage(bg, 0, 0, W, H);
+    s.pts.forEach(p => dot(ctx, p.x, p.y, p.c ? B : A));
+    if (s.q && s.pts.length) {
+      const [qx, qy] = s.q, { nn, ones, k } = knn(qx, qy);
+      nn.forEach(n => line(ctx, qx, qy, n.p.x, n.p.y, css('--fg'), 1.5));
+      ctx.beginPath(); ctx.arc(X(qx), Y(qy), nn[k - 1].d, 0, 7); ctx.setLineDash([5, 5]); ctx.strokeStyle = css('--muted'); ctx.stroke(); ctx.setLineDash([]);
+      const verdict = ones * 2 === k ? 'tie' : ones * 2 > k ? 'B' : 'A';
+      dot(ctx, qx, qy, verdict === 'tie' ? css('--muted') : verdict === 'B' ? B : A, 9);
+      stats('knn-s', { k, votes: `${k - ones} A · ${ones} B`, prediction: verdict });
+    } else stats('knn-s', { k: $('knn-k').value, points: s.pts.length, prediction: 'hover canvas' });
+  }
+  return { s, draw, onInput() { s.dirty = true; }, act: {
+    random() { s.pts = makeData($('knn-ds').value); s.dirty = true; },
+    clear() { s.pts = []; s.dirty = true; },
+  } };
+})();
+
+// --- k-Means ---
+M.km = (() => {
+  const s = { pts: [], cents: [], phase: 'assign', iter: 0, run: false, done: false, last: 0 };
+  const ctx = board('km-c', (x, y) => { s.pts.push({ x, y, a: -1 }); s.done = false; draw(); });
+  const d2 = (p, c) => ((p.x - c.x) * W) ** 2 + ((p.y - c.y) * H) ** 2;
+  const nearest = p => { let bi = 0, bd = Infinity; s.cents.forEach((c, i) => { const d = d2(p, c); if (d < bd) { bd = d; bi = i; } }); return bi; };
+  function init() { // ponytail: random-point seeding on purpose, shows local minima; k-means++ if that gets annoying
+    const pool = [...s.pts]; s.cents = [];
+    for (let i = 0; i < +$('km-k').value; i++) {
+      const p = pool.length ? pool.splice(Math.random() * pool.length | 0, 1)[0] : { x: Math.random(), y: Math.random() };
+      s.cents.push({ x: p.x, y: p.y, trail: [[p.x, p.y]] });
+    }
+    s.pts.forEach(p => p.a = -1); s.phase = 'assign'; s.iter = 0; s.done = false;
+  }
+  function step() {
+    if (!s.cents.length) init();
+    if (s.done || !s.pts.length) { s.run = false; return; }
+    if (s.phase === 'assign') {
+      let changed = false;
+      s.pts.forEach(p => { const a = nearest(p); if (a !== p.a) { changed = true; p.a = a; } });
+      if (!changed) { s.done = true; s.run = false; }
+      s.phase = 'update';
+    } else {
+      s.cents.forEach((c, i) => {
+        const m = s.pts.filter(p => p.a === i); if (!m.length) return;
+        c.x = m.reduce((a, p) => a + p.x, 0) / m.length; c.y = m.reduce((a, p) => a + p.y, 0) / m.length;
+        c.trail.push([c.x, c.y]);
+      });
+      s.phase = 'assign'; s.iter++;
+    }
+  }
+  function draw() {
+    clear(ctx);
+    if (s.cents.length) shade(ctx, (x, y) => [PAL[nearest({ x, y })], .08], 8);
+    if (s.phase === 'update' && !s.done) s.pts.forEach(p => p.a >= 0 && line(ctx, p.x, p.y, s.cents[p.a].x, s.cents[p.a].y, PAL[p.a], .6));
+    s.pts.forEach(p => dot(ctx, p.x, p.y, p.a >= 0 ? PAL[p.a] : css('--muted'), 5));
+    s.cents.forEach((c, i) => {
+      ctx.beginPath(); c.trail.forEach(([x, y], j) => j ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)));
+      ctx.setLineDash([3, 4]); ctx.strokeStyle = PAL[i]; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+      const px = X(c.x), py = Y(c.y);
+      ctx.beginPath(); ctx.moveTo(px, py - 13); ctx.lineTo(px + 13, py); ctx.lineTo(px, py + 13); ctx.lineTo(px - 13, py); ctx.closePath();
+      ctx.fillStyle = PAL[i]; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = css('--fg'); ctx.stroke();
+    });
+    const assigned = s.pts.length && s.pts.every(p => p.a >= 0);
+    stats('km-s', {
+      iteration: s.iter,
+      inertia: assigned ? s.pts.reduce((a, p) => a + (p.x - s.cents[p.a].x) ** 2 + (p.y - s.cents[p.a].y) ** 2, 0).toFixed(3) : '—',
+      next: s.done ? 'converged ✓' : !s.cents.length ? 'seed centroids' : s.phase === 'assign' ? 'assign points' : 'move centroids',
+    });
+  }
+  return { s, draw, onInput: init, tick() { const t = performance.now(); if (t - s.last < 450) return; s.last = t; step(); draw(); }, act: {
+    train() { if (s.done) init(); s.run = !s.run; }, step, init,
+    random() {
+      const c = Array.from({ length: 3 + Math.random() * 3 | 0 }, () => [.15 + Math.random() * .7, .15 + Math.random() * .7]);
+      s.pts = Array.from({ length: 160 }, (_, i) => { const [cx, cy] = c[i % c.length]; return { x: clamp(cx + randn() * .055), y: clamp(cy + randn() * .08), a: -1 }; });
+      init();
+    },
+    clear() { s.pts = []; s.cents = []; s.run = false; s.done = false; s.iter = 0; },
+  } };
+})();
+
+// --- Decision tree ---
+M.tree = (() => {
+  const s = { pts: [], root: null };
+  const ctx = board('tree-c', (x, y, flip) => { s.pts.push({ x, y, c: cls('tree', flip) }); build(); draw(); });
+  const gini = (ones, n) => n ? 2 * (ones / n) * (1 - ones / n) : 0;
+  function grow(pts, depth, box) {
+    const n = pts.length, ones = pts.filter(p => p.c).length, g = gini(ones, n);
+    const node = { box, n, ones, c: ones * 2 > n ? 1 : 0 };
+    if (depth === 0 || g === 0) return node;
+    let best = null;
+    for (const ax of ['x', 'y']) {
+      const sorted = [...pts].sort((a, b) => a[ax] - b[ax]);
+      let lo = 0;
+      for (let i = 1; i < n; i++) {
+        lo += sorted[i - 1].c;
+        if (sorted[i][ax] === sorted[i - 1][ax]) continue;
+        const score = (i * gini(lo, i) + (n - i) * gini(ones - lo, n - i)) / n;
+        if (!best || score < best.score) best = { score, ax, thr: (sorted[i - 1][ax] + sorted[i][ax]) / 2 };
+      }
+    }
+    if (!best || best.score >= g - 1e-12) return node; // no split improves purity
+    const { ax, thr } = best, [k0, k1] = ax === 'x' ? ['x0', 'x1'] : ['y0', 'y1'];
+    return Object.assign(node, { ax, thr,
+      l: grow(pts.filter(p => p[ax] < thr), depth - 1, { ...box, [k1]: thr }),
+      r: grow(pts.filter(p => p[ax] >= thr), depth - 1, { ...box, [k0]: thr }) });
+  }
+  const build = () => s.root = s.pts.length ? grow(s.pts, +$('tree-d').value, { x0: 0, x1: 1, y0: 0, y1: 1 }) : null;
+  const predict = (nd, p) => nd.ax ? predict(p[nd.ax] < nd.thr ? nd.l : nd.r, p) : nd.c;
+  const leaves = nd => nd.ax ? leaves(nd.l) + leaves(nd.r) : 1;
+  const depth = nd => nd.ax ? 1 + Math.max(depth(nd.l), depth(nd.r)) : 0;
+  const txt = (nd, ind = '', tag = '') => nd.ax
+    ? `${ind}${tag}${nd.ax} < ${nd.thr.toFixed(2)} ?\n` + txt(nd.l, ind + '  ', 'yes: ') + txt(nd.r, ind + '  ', 'no:  ')
+    : `${ind}${tag}→ ${nd.c ? 'B' : 'A'}  (${nd.n - nd.ones}A / ${nd.ones}B)\n`;
+  function draw() {
+    clear(ctx);
+    const [A, B] = CC();
+    const fill = nd => {
+      if (nd.ax) return fill(nd.l), fill(nd.r);
+      const { x0, x1, y0, y1 } = nd.box, purity = Math.max(nd.ones, nd.n - nd.ones) / nd.n;
+      ctx.globalAlpha = .08 + .3 * (purity - .5) * 2; ctx.fillStyle = nd.c ? B : A;
+      ctx.fillRect(X(x0), Y(y1), (x1 - x0) * W, (y1 - y0) * H); ctx.globalAlpha = 1;
+    };
+    const splits = (nd, d = 0) => {
+      if (!nd.ax) return;
+      const { x0, x1, y0, y1 } = nd.box, w = Math.max(1, 3.5 - d * .6);
+      nd.ax === 'x' ? line(ctx, nd.thr, y0, nd.thr, y1, css('--fg'), w) : line(ctx, x0, nd.thr, x1, nd.thr, css('--fg'), w);
+      splits(nd.l, d + 1); splits(nd.r, d + 1);
+    };
+    if (s.root) { fill(s.root); splits(s.root); }
+    s.pts.forEach(p => dot(ctx, p.x, p.y, p.c ? B : A));
+    stats('tree-s', s.root ? { depth: depth(s.root), leaves: leaves(s.root), 'train accuracy': (s.pts.filter(p => predict(s.root, p) === p.c).length / s.pts.length * 100).toFixed(1) + '%' } : { points: 0 });
+    $('tree-txt').textContent = s.root ? txt(s.root) : '';
+  }
+  return { s, draw, onInput: build, act: {
+    random() { s.pts = makeData($('tree-ds').value); build(); },
+    clear() { s.pts = []; build(); },
+  } };
+})();
+
+// --- wiring ---
+const syncBtn = id => { const b = document.querySelector(`#${id} [data-act=train]`); if (b) b.textContent = M[id].s.run ? '❚❚ Pause' : b.dataset.label; };
+const active = () => document.querySelector('section.active').id;
+function show(id) {
+  if (!M[id]) return;
+  document.querySelectorAll('nav button, section').forEach(e => e.classList.toggle('active', e.id === id || e.dataset.t === id));
+  history.replaceState(null, '', '#' + id);
+  M[id].draw();
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.t));
+document.querySelectorAll('.seg').forEach(seg => seg.onclick = e => { if (e.target.dataset.c) seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.target)); });
+for (const [id, m] of Object.entries(M)) {
+  const sec = $(id);
+  sec.addEventListener('click', e => { const a = e.target.closest('[data-act]')?.dataset.act; if (!a) return; m.act[a](); syncBtn(id); m.draw(); });
+  sec.querySelectorAll('input[type=range]').forEach(r => {
+    const out = r.parentElement.querySelector('output'); out.textContent = r.value;
+    r.addEventListener('input', () => { out.textContent = r.value; m.onInput?.(); m.draw(); });
+  });
+  m.act.random();
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { M.knn.s.dirty = true; M[active()].draw(); });
+(function loop() {
+  const id = active(), m = M[id];
+  if (m.s.run) { m.tick(); syncBtn(id); }
+  requestAnimationFrame(loop);
+})();
+show(location.hash.slice(1) in M ? location.hash.slice(1) : 'lin');
+</script>
+</body>
+</html>
